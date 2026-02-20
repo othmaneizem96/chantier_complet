@@ -1,0 +1,164 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="detail-header">
+    <a href="/" class="btn-back">← Retour</a>
+    <h1>{{ chantier.nom }}</h1>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <span class="badge badge-{{ chantier.statut | lower | replace(' ', '-') }}">{{ chantier.statut }}</span>
+        <a href="/chantier/{{ chantier.id }}/rapport" class="btn-pdf">📄 Télécharger PDF</a>
+    </div>
+</div>
+
+<!-- Infos générales -->
+<div class="detail-grid">
+    <div class="detail-card">
+        <h3>📋 Informations générales</h3>
+        <p><strong>Adresse :</strong> {{ chantier.adresse }}</p>
+        <p><strong>Budget total :</strong> {{ "{:,.0f}".format(chantier.budget_total) }} DH</p>
+        <p><strong>Date de début :</strong> {{ chantier.date_debut.strftime('%d/%m/%Y') }}</p>
+        <p><strong>Date de fin prévue :</strong> {{ chantier.date_fin_prevue.strftime('%d/%m/%Y') }}</p>
+        {% if chantier.description %}<p><strong>Description :</strong> {{ chantier.description }}</p>{% endif %}
+    </div>
+
+    <div class="detail-card">
+        <h3>📊 Avancement global</h3>
+        <div class="avancement-global">
+            <div class="progress-bar-big">
+                <div class="progress-fill-big" style="width: {{ chantier.avancement_global() }}%"></div>
+            </div>
+            <p class="avancement-pct">{{ chantier.avancement_global() }}%</p>
+        </div>
+        <h3 style="margin-top:20px">🔄 Modifier le statut</h3>
+        <form action="/chantier/{{ chantier.id }}/statut" method="POST" style="display:flex;gap:10px;margin-top:10px">
+            <select name="statut">
+                <option value="En cours" {% if chantier.statut == 'En cours' %}selected{% endif %}>En cours</option>
+                <option value="En pause" {% if chantier.statut == 'En pause' %}selected{% endif %}>En pause</option>
+                <option value="Terminé" {% if chantier.statut == 'Terminé' %}selected{% endif %}>Terminé</option>
+            </select>
+            <button type="submit" class="btn-primary">Mettre à jour</button>
+        </form>
+    </div>
+</div>
+
+<!-- Section Phases -->
+<div class="section-header" style="display:flex;justify-content:space-between;align-items:center">
+    <h2>🏗️ Phases du chantier</h2>
+    <div style="display:flex;gap:10px">
+        <a href="/chantier/{{ chantier.id }}/photos" class="btn-photos">📸 Photos</a>
+        <a href="/chantier/{{ chantier.id }}/ouvriers" class="btn-ouvriers">👷 Ouvriers</a>
+        <a href="/chantier/{{ chantier.id }}/depenses" class="btn-depenses">💸 Dépenses</a>
+    </div>
+</div>
+
+<!-- Formulaire ajouter phase -->
+<div class="form-inline-card">
+    <h3>+ Ajouter une phase</h3>
+    <form action="/chantier/{{ chantier.id }}/phase/ajouter" method="POST">
+        <div class="form-row">
+            <div class="form-group">
+                <label>Nom de la phase *</label>
+                <input type="text" name="nom" placeholder="Ex: Fondations, Gros œuvre, Toiture..." required>
+            </div>
+            <div class="form-group">
+                <label>Description</label>
+                <input type="text" name="description" placeholder="Détails optionnels">
+            </div>
+        </div>
+        <button type="submit" class="btn-primary">Ajouter la phase</button>
+    </form>
+</div>
+
+<!-- Liste des phases -->
+{% if phases %}
+    {% for phase in phases %}
+    <div class="phase-card">
+        <div class="phase-header">
+            <div>
+                <h3>{{ loop.index }}. {{ phase.nom }}</h3>
+                {% if phase.description %}<p class="phase-desc">{{ phase.description }}</p>{% endif %}
+            </div>
+            <div class="phase-actions">
+                <form action="/phase/{{ phase.id }}/supprimer" method="POST" onsubmit="return confirm('Supprimer cette phase ?')">
+                    <button type="submit" class="btn-danger-small">🗑️</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Barre de progression -->
+        <div class="progress-section">
+            <div class="progress-bar">
+                <div class="progress-fill" style="width: {{ phase.avancement }}%"></div>
+            </div>
+            <span class="progress-label">{{ phase.avancement }}%</span>
+        </div>
+
+        <!-- Modifier avancement -->
+        <form action="/phase/{{ phase.id }}/avancement" method="POST" class="avancement-form">
+            <label>Avancement :</label>
+            <input type="range" name="avancement" min="0" max="100" value="{{ phase.avancement }}"
+                   oninput="this.nextElementSibling.textContent = this.value + '%'">
+            <span>{{ phase.avancement }}%</span>
+            <button type="submit" class="btn-small">✔ Sauvegarder</button>
+        </form>
+
+        <!-- Tâches de la phase -->
+        <div class="taches-section">
+            <h4>📌 Tâches</h4>
+
+            {% if phase.taches %}
+            <table class="taches-table">
+                <thead>
+                    <tr>
+                        <th>Tâche</th>
+                        <th>Responsable</th>
+                        <th>Date limite</th>
+                        <th>Statut</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for tache in phase.taches %}
+                    <tr class="tache-row-{{ tache.statut | lower | replace(' ', '-') | replace('à', 'a') }}">
+                        <td>{{ tache.nom }}</td>
+                        <td>{{ tache.responsable or '-' }}</td>
+                        <td>{{ tache.date_limite.strftime('%d/%m/%Y') if tache.date_limite else '-' }}</td>
+                        <td>
+                            <form action="/tache/{{ tache.id }}/statut" method="POST">
+                                <select name="statut" onchange="this.form.submit()">
+                                    <option value="À faire" {% if tache.statut == 'À faire' %}selected{% endif %}>À faire</option>
+                                    <option value="En cours" {% if tache.statut == 'En cours' %}selected{% endif %}>En cours</option>
+                                    <option value="Terminée" {% if tache.statut == 'Terminée' %}selected{% endif %}>Terminée</option>
+                                </select>
+                            </form>
+                        </td>
+                        <td>
+                            <form action="/tache/{{ tache.id }}/supprimer" method="POST">
+                                <button type="submit" class="btn-danger-small">🗑️</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p class="no-taches">Aucune tâche pour cette phase.</p>
+            {% endif %}
+
+            <!-- Formulaire ajouter tâche -->
+            <form action="/phase/{{ phase.id }}/tache/ajouter" method="POST" class="tache-form">
+                <input type="text" name="nom" placeholder="Nom de la tâche *" required>
+                <input type="text" name="responsable" placeholder="Responsable">
+                <input type="date" name="date_limite">
+                <button type="submit" class="btn-small">+ Ajouter</button>
+            </form>
+        </div>
+    </div>
+    {% endfor %}
+{% else %}
+<div class="empty-state">
+    <p>Aucune phase ajoutée. Commencez par créer les phases de votre chantier.</p>
+</div>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,142 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="detail-header">
+    <a href="/chantier/{{ chantier.id }}" class="btn-back">← Retour au chantier</a>
+    <h1>💸 Dépenses — {{ chantier.nom }}</h1>
+</div>
+
+<!-- Résumé budget -->
+<div class="budget-summary">
+    <div class="budget-card budget-total">
+        <p>Budget total</p>
+        <h2>{{ "{:,.0f}".format(chantier.budget_total) }} DH</h2>
+    </div>
+    <div class="budget-card budget-depense">
+        <p>Total dépensé</p>
+        <h2>{{ "{:,.0f}".format(chantier.total_depenses()) }} DH</h2>
+    </div>
+    <div class="budget-card {% if chantier.reste_budget() < 0 %}budget-danger{% else %}budget-reste{% endif %}">
+        <p>Reste</p>
+        <h2>{{ "{:,.0f}".format(chantier.reste_budget()) }} DH</h2>
+    </div>
+    <div class="budget-card budget-pct">
+        <p>Budget utilisé</p>
+        <h2>{{ chantier.pourcentage_budget() }}%</h2>
+    </div>
+</div>
+
+<!-- Barre budget -->
+<div class="budget-bar-container">
+    <div class="budget-bar">
+        <div class="budget-fill {% if chantier.pourcentage_budget() > 90 %}budget-fill-danger{% elif chantier.pourcentage_budget() > 70 %}budget-fill-warning{% endif %}"
+             style="width: {{ [chantier.pourcentage_budget(), 100] | min }}%"></div>
+    </div>
+    <span>{{ chantier.pourcentage_budget() }}% du budget utilisé</span>
+</div>
+
+<!-- Par catégorie -->
+{% if par_categorie %}
+<div class="categories-grid">
+    {% for cat, montant in par_categorie.items() %}
+    <div class="cat-card">
+        <p class="cat-nom">{{ cat }}</p>
+        <p class="cat-montant">{{ "{:,.0f}".format(montant) }} DH</p>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- Formulaire ajouter dépense -->
+<div class="form-inline-card">
+    <h3>+ Ajouter une dépense</h3>
+    <form action="/chantier/{{ chantier.id }}/depense/ajouter" method="POST">
+        <div class="form-row">
+            <div class="form-group">
+                <label>Description *</label>
+                <input type="text" name="description" placeholder="Ex: Achat ciment, Maçon journée..." required>
+            </div>
+            <div class="form-group">
+                <label>Montant (DH) *</label>
+                <input type="number" name="montant" placeholder="Ex: 1500" required min="0" step="0.01">
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>Catégorie *</label>
+                <select name="categorie" required>
+                    {% for cat in categories %}
+                    <option value="{{ cat }}">{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Date *</label>
+                <input type="date" name="date_depense" required>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>Fournisseur</label>
+                <input type="text" name="fournisseur" placeholder="Ex: Ciments du Maroc">
+            </div>
+            <div class="form-group">
+                <label>Note</label>
+                <input type="text" name="note" placeholder="Remarque optionnelle">
+            </div>
+        </div>
+        <button type="submit" class="btn-primary">Enregistrer la dépense</button>
+    </form>
+</div>
+
+<!-- Liste des dépenses -->
+<div class="section-header">
+    <h2>📋 Historique des dépenses</h2>
+</div>
+
+{% if depenses %}
+<table class="depenses-table">
+    <thead>
+        <tr>
+            <th>Date</th>
+            <th>Description</th>
+            <th>Catégorie</th>
+            <th>Fournisseur</th>
+            <th>Montant</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for d in depenses %}
+        <tr>
+            <td>{{ d.date_depense.strftime('%d/%m/%Y') }}</td>
+            <td>
+                {{ d.description }}
+                {% if d.note %}<br><small class="note-text">{{ d.note }}</small>{% endif %}
+            </td>
+            <td><span class="cat-badge cat-{{ d.categorie | lower | replace(' ', '-') | replace("'", '') }}">{{ d.categorie }}</span></td>
+            <td>{{ d.fournisseur or '-' }}</td>
+            <td class="montant-cell">{{ "{:,.0f}".format(d.montant) }} DH</td>
+            <td>
+                <form action="/depense/{{ d.id }}/supprimer" method="POST" onsubmit="return confirm('Supprimer cette dépense ?')">
+                    <button type="submit" class="btn-danger-small">🗑️</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+    <tfoot>
+        <tr class="total-row">
+            <td colspan="4"><strong>TOTAL</strong></td>
+            <td><strong>{{ "{:,.0f}".format(chantier.total_depenses()) }} DH</strong></td>
+            <td></td>
+        </tr>
+    </tfoot>
+</table>
+{% else %}
+<div class="empty-state">
+    <p>Aucune dépense enregistrée pour ce chantier.</p>
+</div>
+{% endif %}
+
+{% endblock %}

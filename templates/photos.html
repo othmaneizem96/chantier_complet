@@ -1,0 +1,141 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="detail-header">
+    <a href="/chantier/{{ chantier.id }}" class="btn-back">← Retour au chantier</a>
+    <h1>📸 Photos — {{ chantier.nom }}</h1>
+</div>
+
+<!-- Stats -->
+<div class="budget-summary" style="grid-template-columns: repeat(2, 1fr); max-width: 400px;">
+    <div class="budget-card budget-total">
+        <p>Total photos</p>
+        <h2>{{ photos | length }}</h2>
+    </div>
+    <div class="budget-card budget-reste">
+        <p>Phases couvertes</p>
+        <h2>{{ photos | map(attribute='phase') | select | unique | list | length }}</h2>
+    </div>
+</div>
+
+<!-- Formulaire upload -->
+<div class="form-inline-card">
+    <h3>📤 Ajouter une photo</h3>
+    <form action="/chantier/{{ chantier.id }}/photo/ajouter" method="POST" enctype="multipart/form-data">
+        <div class="form-row">
+            <div class="form-group">
+                <label>Photo * (JPG, PNG — max 10MB)</label>
+                <input type="file" name="photo" accept="image/*" required>
+            </div>
+            <div class="form-group">
+                <label>Date *</label>
+                <input type="date" name="date_photo" required>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>Description</label>
+                <input type="text" name="description" placeholder="Ex: Coulage des fondations terminé">
+            </div>
+            <div class="form-group">
+                <label>Phase concernée</label>
+                <select name="phase">
+                    <option value="">-- Aucune --</option>
+                    {% for phase in phases %}
+                    <option value="{{ phase.nom }}">{{ phase.nom }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <button type="submit" class="btn-primary">📤 Uploader la photo</button>
+    </form>
+</div>
+
+<!-- Galerie -->
+<div class="section-header">
+    <h2>🖼️ Galerie ({{ photos | length }} photos)</h2>
+</div>
+
+{% if photos %}
+
+<!-- Filtre par phase -->
+{% set phases_presentes = photos | map(attribute='phase') | select | unique | list %}
+{% if phases_presentes %}
+<div class="filtres" id="filtres">
+    <button class="filtre-btn active" onclick="filtrer('tous')">Toutes</button>
+    {% for p in phases_presentes %}
+    <button class="filtre-btn" onclick="filtrer('{{ p }}')">{{ p }}</button>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div class="photos-grid" id="photosGrid">
+    {% for photo in photos %}
+    <div class="photo-card" data-phase="{{ photo.phase or '' }}">
+        <div class="photo-img-container" onclick="ouvrirModal('{{ url_for('static', filename='uploads/' + photo.nom_fichier) }}', '{{ photo.description or '' }}')">
+            <img src="{{ url_for('static', filename='uploads/' + photo.nom_fichier) }}"
+                 alt="{{ photo.description or 'Photo chantier' }}"
+                 loading="lazy">
+            <div class="photo-overlay">🔍 Voir</div>
+        </div>
+        <div class="photo-info">
+            <p class="photo-date">📅 {{ photo.date_photo.strftime('%d/%m/%Y') }}</p>
+            {% if photo.phase %}
+            <span class="photo-phase-badge">{{ photo.phase }}</span>
+            {% endif %}
+            {% if photo.description %}
+            <p class="photo-desc">{{ photo.description }}</p>
+            {% endif %}
+            <form action="/photo/{{ photo.id }}/supprimer" method="POST"
+                  onsubmit="return confirm('Supprimer cette photo ?')" style="margin-top:8px">
+                <button type="submit" class="btn-danger-small">🗑️ Supprimer</button>
+            </form>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Modal lightbox -->
+<div id="modal" class="modal-overlay" onclick="fermerModal()">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <button class="modal-close" onclick="fermerModal()">✕</button>
+        <img id="modalImg" src="" alt="">
+        <p id="modalDesc"></p>
+    </div>
+</div>
+
+<script>
+function filtrer(phase) {
+    document.querySelectorAll('.filtre-btn').forEach(b => b.classList.remove('active'));
+    event.target.classList.add('active');
+    document.querySelectorAll('.photo-card').forEach(card => {
+        if (phase === 'tous' || card.dataset.phase === phase) {
+            card.style.display = 'block';
+        } else {
+            card.style.display = 'none';
+        }
+    });
+}
+
+function ouvrirModal(src, desc) {
+    document.getElementById('modalImg').src = src;
+    document.getElementById('modalDesc').textContent = desc;
+    document.getElementById('modal').style.display = 'flex';
+}
+
+function fermerModal() {
+    document.getElementById('modal').style.display = 'none';
+}
+
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') fermerModal();
+});
+</script>
+
+{% else %}
+<div class="empty-state">
+    <p>Aucune photo pour ce chantier. Commencez à documenter l'avancement !</p>
+</div>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="detail-header">
+    <a href="/chantier/{{ chantier.id }}" class="btn-back">← Retour au chantier</a>
+    <h1>👷 Ouvriers — {{ chantier.nom }}</h1>
+</div>
+
+<!-- Résumé -->
+<div class="budget-summary">
+    <div class="budget-card budget-total">
+        <p>Nombre d'ouvriers</p>
+        <h2>{{ ouvriers | length }}</h2>
+    </div>
+    <div class="budget-card budget-depense">
+        <p>Total jours travaillés</p>
+        <h2>{% set total_jours = namespace(val=0) %}{% for o in ouvriers %}{% set total_jours.val = total_jours.val + o.total_jours() %}{% endfor %}{{ total_jours.val }}</h2>
+    </div>
+    <div class="budget-card budget-reste">
+        <p>Total salaires à payer</p>
+        <h2>{{ "{:,.0f}".format(total_salaires) }} DH</h2>
+    </div>
+</div>
+
+<!-- Formulaire ajouter ouvrier -->
+<div class="form-inline-card">
+    <h3>+ Ajouter un ouvrier</h3>
+    <form action="/chantier/{{ chantier.id }}/ouvrier/ajouter" method="POST">
+        <div class="form-row">
+            <div class="form-group">
+                <label>Nom complet *</label>
+                <input type="text" name="nom" placeholder="Ex: Mohammed Alami" required>
+            </div>
+            <div class="form-group">
+                <label>Métier *</label>
+                <select name="metier" required>
+                    {% for m in metiers %}
+                    <option value="{{ m }}">{{ m }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>Téléphone</label>
+                <input type="text" name="telephone" placeholder="Ex: 06XXXXXXXX">
+            </div>
+            <div class="form-group">
+                <label>Salaire journalier (DH) *</label>
+                <input type="number" name="salaire_journalier" placeholder="Ex: 200" required min="0">
+            </div>
+        </div>
+        <button type="submit" class="btn-primary">Ajouter l'ouvrier</button>
+    </form>
+</div>
+
+<!-- Liste des ouvriers -->
+<div class="section-header">
+    <h2>📋 Liste des ouvriers</h2>
+</div>
+
+{% if ouvriers %}
+<div class="ouvriers-grid">
+    {% for ouvrier in ouvriers %}
+    <div class="ouvrier-card">
+        <div class="ouvrier-header">
+            <div>
+                <h3>{{ ouvrier.nom }}</h3>
+                <span class="metier-badge">{{ ouvrier.metier }}</span>
+            </div>
+            <form action="/ouvrier/{{ ouvrier.id }}/supprimer" method="POST"
+                  onsubmit="return confirm('Supprimer cet ouvrier ?')">
+                <button type="submit" class="btn-danger-small">🗑️</button>
+            </form>
+        </div>
+
+        <div class="ouvrier-info">
+            {% if ouvrier.telephone %}
+            <p>📞 {{ ouvrier.telephone }}</p>
+            {% endif %}
+            <p>💰 {{ "{:,.0f}".format(ouvrier.salaire_journalier) }} DH / jour</p>
+        </div>
+
+        <div class="ouvrier-stats">
+            <div class="stat-item">
+                <span class="stat-val">{{ ouvrier.total_jours() }}</span>
+                <span class="stat-label">Jours</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-val">{{ "{:,.0f}".format(ouvrier.total_salaire()) }}</span>
+                <span class="stat-label">DH total</span>
+            </div>
+        </div>
+
+        <a href="/ouvrier/{{ ouvrier.id }}" class="btn-primary" style="display:block;text-align:center;margin-top:12px">
+            📅 Voir présences
+        </a>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+    <p>Aucun ouvrier enregistré pour ce chantier.</p>
+</div>
+{% endif %}
+
+{% endblock %}

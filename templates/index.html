@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h1>Mes Chantiers</h1>
+
+{% if chantiers %}
+<div class="chantiers-grid">
+    {% for chantier in chantiers %}
+    <div class="card">
+        <div class="card-header">
+            <h2>{{ chantier.nom }}</h2>
+            <span class="badge badge-{{ chantier.statut | lower | replace(' ', '-') }}">{{ chantier.statut }}</span>
+        </div>
+        <p>📍 {{ chantier.adresse }}</p>
+        <p>💰 Budget : <strong>{{ "{:,.0f}".format(chantier.budget_total) }} DH</strong></p>
+        <p>📅 Début : {{ chantier.date_debut.strftime('%d/%m/%Y') }}</p>
+        <p>🏁 Fin prévue : {{ chantier.date_fin_prevue.strftime('%d/%m/%Y') }}</p>
+        <div class="card-actions">
+            <a href="/chantier/{{ chantier.id }}" class="btn-primary">Voir détails</a>
+            <form action="/chantier/{{ chantier.id }}/supprimer" method="POST" onsubmit="return confirm('Supprimer ce chantier ?')">
+                <button type="submit" class="btn-danger">Supprimer</button>
+            </form>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+    <p>Aucun chantier pour le moment.</p>
+    <a href="/ajouter" class="btn-primary">Créer votre premier chantier</a>
+</div>
+{% endif %}
+{% endblock %}
